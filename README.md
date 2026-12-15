@@ -1,28 +1,30 @@
 # COLORING
 
-Android app for Redmi 17 4G to control the RGB ring on the rear camera module.
+Android app for the Redmi 17 4G to control the RGB light ring on the rear camera module.
 
-## Planned modes
+## Modes
 - **Always On** — keep a selected color active.
-- **Adaptive** — sample a narrow strip at the top of the display and use its dominant color, similar to YouTube's ambient side colors.
+- **Adaptive** — use the overall color from the upper part of the screen, similar to YouTube's ambient side colors.
 - **Custom** — choose a color manually.
-- **Off** — stop ring output.
+- **Off** — stop the ring output.
 
-## Battery-conscious behavior
-- Adaptive sampling is opt-in and runs only while the display is on.
-- Sample a small image region rather than the full screen.
-- Target update interval: 500 ms.
-- Ignore near-identical colors to avoid redundant hardware writes.
-- Stop screen capture immediately when Adaptive is disabled or the display turns off.
-- Always On and Custom do not capture the screen.
+## Low-resource design (4 GB RAM target)
+- No permanent background worker in Always On, Custom, or Off.
+- Adaptive is opt-in and targets one small color sample per second.
+- Only the top 12% of the screen is sampled, using a small fixed set of pixels.
+- Skip hardware writes when the sampled color has barely changed.
+- Release capture resources as soon as Adaptive stops or the display turns off.
+- No analytics, polling, ads, or background network activity.
 
-## Important hardware note
-Shizuku provides a privileged execution channel; it does not itself define the Redmi camera-ring control command. The device-specific HyperOS service/interface still needs to be identified and verified on a Redmi 17 4G. Until that is confirmed, the app must report that hardware control is unavailable rather than pretend a color was changed.
+See [LOW_RESOURCE_DESIGN.md](docs/LOW_RESOURCE_DESIGN.md) for the resource budget.
+
+## Shizuku and hardware support
+Shizuku is the planned privileged bridge for the camera-ring controller. The actual low-level HyperOS interface has not yet been verified on a Redmi 17 4G. Similar Xiaomi/POCO projects document undocumented Binder interfaces on other models, but their commands are not assumed compatible.
+
+See [HARDWARE_RESEARCH.md](docs/HARDWARE_RESEARCH.md). Until the interface is verified on the target phone, the app must not claim that a selected color has been applied.
+
+## Current status
+**0.1.0-alpha — early prototype.** The project includes the Android app shell, Shizuku permission status, mode/color UI, and a lightweight top-screen color sampling helper. Screen capture and the device-specific ring controller are not yet connected.
 
 ## Build
-Open this project in Android Studio and sync Gradle. The initial scaffold contains the Shizuku permission/status integration and the app UI. Adaptive screen capture and the device-specific ring backend are staged for implementation after validating the phone's actual interface.
-
-## Requirements
-- Android 8.0+
-- Shizuku installed and running for privileged operations
-- Redmi 17 4G for hardware validation
+The GitHub Actions workflow builds a debug APK with JDK 17 and Gradle 8.9. The output is `app/build/outputs/apk/debug/app-debug.apk`.
