@@ -3,15 +3,21 @@ package com.kot2010.coloring
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
 
@@ -49,50 +58,95 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
+                var selectedMode by remember { mutableStateOf("Custom") }
+                var selectedColor by remember { mutableStateOf(Color(0xFF6750A4)) }
+                val palette = listOf(
+                    Color(0xFFFF3B30), Color(0xFFFF9500), Color(0xFFFFCC00),
+                    Color(0xFF34C759), Color(0xFF00C7BE), Color(0xFF007AFF),
+                    Color(0xFF5856D6), Color(0xFFAF52DE), Color(0xFFFFFFFF)
+                )
+
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("COLORING", style = MaterialTheme.typography.headlineLarge)
-                        Text(
-                            "управление RGB-кольцом камеры · Redmi 17 4G",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Text("RGB-кольцо камеры · Redmi 17 4G")
 
                         Card(shape = RoundedCornerShape(20.dp)) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("доступ Shizuku", style = MaterialTheme.typography.titleMedium)
+                                Text("Shizuku", style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     when {
-                                        !shizukuReady -> "Shizuku не запущен"
-                                        shizukuGranted -> "разрешение получено"
-                                        else -> "нужно разрешение"
+                                        !shizukuReady -> "не запущен"
+                                        shizukuGranted -> "доступ разрешён"
+                                        else -> "ожидает разрешения"
                                     }
                                 )
                                 if (shizukuReady && !shizukuGranted) {
                                     Button(onClick = { requestShizukuPermission() }) {
-                                        Text("выдать доступ")
+                                        Text("разрешить доступ")
                                     }
                                 }
                             }
                         }
 
-                        Text("режим подсветки", style = MaterialTheme.typography.titleMedium)
-                        ModeCard("Always On", "постоянный выбранный цвет")
-                        ModeCard("Adaptive", "цвет из верхней области экрана")
-                        ModeCard("Custom", "ручной выбор цвета")
-                        ModeCard("Off", "подсветка выключена")
+                        Text("режим", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Always On", "Adaptive").forEach { mode ->
+                                Button(
+                                    onClick = { selectedMode = mode },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = selectedMode != mode
+                                ) { Text(mode) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Custom", "Off").forEach { mode ->
+                                Button(
+                                    onClick = { selectedMode = mode },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = selectedMode != mode
+                                ) { Text(mode) }
+                            }
+                        }
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                        if (selectedMode != "Off") {
+                            Text("цвет", style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                palette.take(5).forEach { color ->
+                                    ColorSwatch(color, selectedColor == color) { selectedColor = color }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                palette.drop(5).forEach { color ->
+                                    ColorSwatch(color, selectedColor == color) { selectedColor = color }
+                                }
+                            }
+                            Text(
+                                if (selectedMode == "Adaptive")
+                                    "Adaptive будет брать общий цвет из верхней части экрана."
+                                else
+                                    "выбранный цвет: #%06X".format(selectedColor.value.toLong() and 0xFFFFFF),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.size(2.dp))
                         Text(
-                            "прототип интерфейса. команда управления кольцом ещё не подключена: " +
-                                "сначала нужно подтвердить системный интерфейс HyperOS на самом устройстве.",
+                            "прототип: Shizuku подключён, но системная команда кольцу ещё проверяется.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "экономия ресурсов: без постоянного сервиса в Always On / Custom / Off; " +
+                                "Adaptive будет редко читать маленький участок экрана.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -132,16 +186,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun ModeCard(title: String, description: String) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
+private fun ColorSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(color)
+            .then(
+                if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+            .clickable(onClick = onClick)
+    )
 }
