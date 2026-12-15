@@ -38,6 +38,7 @@ import rikka.shizuku.Shizuku
 class MainActivity : ComponentActivity() {
     private var shizukuReady by mutableStateOf(false)
     private var shizukuGranted by mutableStateOf(false)
+    private var diagnosticText by mutableStateOf("нажми «найти контроллер кольца»")
 
     private val permissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -99,6 +100,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        Button(onClick = { runHardwareDiagnostic() }, enabled = shizukuGranted) {
+                            Text("найти контроллер кольца")
+                        }
+                        Text(diagnosticText, style = MaterialTheme.typography.bodySmall)
+
                         Text("режим", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Always On", "Adaptive").forEach { mode ->
@@ -155,6 +161,34 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun runHardwareDiagnostic() {
+        diagnosticText = "читаю службы и параметры подсветки…"
+        Thread {
+            val result = runCatching {
+                val method = Shizuku::class.java.getDeclaredMethod(
+                    "newProcess",
+                    Array<String>::class.java,
+                    Array<String>::class.java,
+                    String::class.java
+                )
+                method.isAccessible = true
+                val process = method.invoke(
+                    null,
+                    arrayOf("sh", "-c", "echo DEVICE; getprop ro.product.device; getprop ro.build.version.incremental; echo LIGHT_SERVICES; service list | grep -Ei 'light|led|lamp|rgb|backlight'; echo GLOBAL_KEYS; settings list global | grep -Ei 'light|led|lamp|rgb|backlight'; echo SYSTEM_KEYS; settings list system | grep -Ei 'light|led|lamp|rgb|backlight'"),
+                    null,
+                    null
+                ) as Process
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                val error = process.errorStream.bufferedReader().use { it.readText() }
+                process.waitFor()
+                (output + if (error.isBlank()) "" else "\n$error").ifBlank {
+                    "совпадений не найдено; exit=${process.exitValue()}"
+                }
+            }.getOrElse { "ошибка диагностики: ${it.javaClass.simpleName}: ${it.message}" }
+            runOnUiThread { diagnosticText = result.take(5000) }
+        }.start()
     }
 
     private fun requestShizukuPermission() {
