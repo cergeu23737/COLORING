@@ -1,5 +1,6 @@
 package com.kot2010.coloring
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private val permissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == SHIZUKU_REQUEST_CODE) {
-                shizukuGranted = grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED
+                shizukuGranted = grantResult == PackageManager.PERMISSION_GRANTED
                 refreshShizukuState()
             }
         }
@@ -59,7 +60,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
                 var selectedMode by remember { mutableStateOf("Custom") }
-                var serviceResult by remember { mutableStateOf("системный интерфейс ещё не проверен") }
                 var selectedColor by remember { mutableStateOf(Color(0xFF6750A4)) }
                 val palette = listOf(
                     Color(0xFFFF3B30), Color(0xFFFF9500), Color(0xFFFFCC00),
@@ -95,14 +95,6 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { requestShizukuPermission() }) {
                                         Text("разрешить доступ")
                                     }
-                                }
-                                if (shizukuGranted) {
-                                    Button(onClick = {
-                                        inspectLightServices { result -> serviceResult = result }
-                                    }) {
-                                        Text("проверить API кольца")
-                                    }
-                                    Text(serviceResult, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -141,7 +133,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(
                                 if (selectedMode == "Adaptive")
-                                    "Adaptive будет брать общий цвет из верхней части экрана."
+                                    "Adaptive: чтение цвета экрана ещё не подключено."
                                 else
                                     "выбранный цвет: #%06X".format(selectedColor.value.toLong() and 0xFFFFFF),
                                 style = MaterialTheme.typography.bodySmall
@@ -150,12 +142,13 @@ class MainActivity : ComponentActivity() {
 
                         Spacer(modifier = Modifier.size(2.dp))
                         Text(
-                            "прототип: Shizuku подключён, но системная команда кольцу ещё проверяется.",
+                            "важно: это пока интерфейс-прототип. Shizuku подключается, " +
+                                "но управление RGB-кольцом ещё не реализовано.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "экономия ресурсов: без постоянного сервиса в Always On / Custom / Off; " +
-                                "Adaptive будет редко читать маленький участок экрана.",
+                            "режимы и цвета пока не меняют подсветку. Никаких фоновых циклов " +
+                                "или постоянной нагрузки на процессор нет.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -169,49 +162,17 @@ class MainActivity : ComponentActivity() {
             refreshShizukuState()
             return
         }
-        if (Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
             shizukuGranted = true
         } else {
             Shizuku.requestPermission(SHIZUKU_REQUEST_CODE)
         }
     }
 
-    private fun inspectLightServices(onResult: (String) -> Unit) {
-        if (!shizukuGranted) {
-            onResult("сначала разреши доступ Shizuku")
-            return
-        }
-        Thread {
-            val result = runCatching {
-                fun readCommand(vararg command: String): String {
-                    val process = Shizuku.newProcess(command, null, null)
-                    val output = process.inputStream.bufferedReader().use { it.readText().trim() }
-                    process.waitFor()
-                    return output
-                }
-                val device = readCommand("getprop", "ro.product.device")
-                val build = readCommand("getprop", "ro.build.version.incremental")
-                val services = readCommand("service", "list")
-                val matches = services.lineSequence().filter { line ->
-                    val value = line.lowercase()
-                    value.contains("light") || value.contains("led") ||
-                        value.contains("lamp") || value.contains("rgb") ||
-                        value.contains("miui")
-                }.toList()
-                buildString {
-                    appendLine("устройство: ${device.ifBlank { "неизвестно" }}")
-                    appendLine("сборка: ${build.ifBlank { "неизвестна" }}")
-                    append(if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\n"))
-                }
-            }.getOrElse { error -> "ошибка проверки: ${error.javaClass.simpleName}" }
-            runOnUiThread { onResult(result) }
-        }.start()
-    }
-
     private fun refreshShizukuState() {
         shizukuReady = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         shizukuGranted = shizukuReady && runCatching {
-            Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
     }
 
