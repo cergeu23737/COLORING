@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
                 var selectedMode by remember { mutableStateOf("Custom") }
+                var serviceResult by remember { mutableStateOf("системный интерфейс ещё не проверен") }
                 var selectedColor by remember { mutableStateOf(Color(0xFF6750A4)) }
                 val palette = listOf(
                     Color(0xFFFF3B30), Color(0xFFFF9500), Color(0xFFFFCC00),
@@ -94,6 +95,14 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { requestShizukuPermission() }) {
                                         Text("разрешить доступ")
                                     }
+                                }
+                                if (shizukuGranted) {
+                                    Button(onClick = {
+                                        inspectLightServices { result -> serviceResult = result }
+                                    }) {
+                                        Text("проверить API кольца")
+                                    }
+                                    Text(serviceResult, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -165,6 +174,28 @@ class MainActivity : ComponentActivity() {
         } else {
             Shizuku.requestPermission(SHIZUKU_REQUEST_CODE)
         }
+    }
+
+    private fun inspectLightServices(onResult: (String) -> Unit) {
+        if (!shizukuGranted) {
+            onResult("сначала разреши доступ Shizuku")
+            return
+        }
+        Thread {
+            val result = runCatching {
+                val process = Shizuku.newProcess(arrayOf("service", "list"), null, null)
+                val matches = process.inputStream.bufferedReader().use { reader ->
+                    reader.readLines().filter { line ->
+                        val value = line.lowercase()
+                        value.contains("light") || value.contains("led") ||
+                            value.contains("lamp") || value.contains("rgb")
+                    }
+                }
+                process.waitFor()
+                if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\\n")
+            }.getOrElse { error -> "ошибка проверки: ${error.javaClass.simpleName}" }
+            runOnUiThread { onResult(result) }
+        }.start()
     }
 
     private fun refreshShizukuState() {
