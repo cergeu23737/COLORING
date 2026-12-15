@@ -183,16 +183,26 @@ class MainActivity : ComponentActivity() {
         }
         Thread {
             val result = runCatching {
-                val process = Shizuku.newProcess(arrayOf("service", "list"), null, null)
-                val matches = process.inputStream.bufferedReader().use { reader ->
-                    reader.readLines().filter { line ->
-                        val value = line.lowercase()
-                        value.contains("light") || value.contains("led") ||
-                            value.contains("lamp") || value.contains("rgb")
-                    }
+                fun readCommand(vararg command: String): String {
+                    val process = Shizuku.newProcess(command, null, null)
+                    val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+                    process.waitFor()
+                    return output
                 }
-                process.waitFor()
-                if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\n")
+                val device = readCommand("getprop", "ro.product.device")
+                val build = readCommand("getprop", "ro.build.version.incremental")
+                val services = readCommand("service", "list")
+                val matches = services.lineSequence().filter { line ->
+                    val value = line.lowercase()
+                    value.contains("light") || value.contains("led") ||
+                        value.contains("lamp") || value.contains("rgb") ||
+                        value.contains("miui")
+                }.toList()
+                buildString {
+                    appendLine("устройство: ${device.ifBlank { "неизвестно" }}")
+                    appendLine("сборка: ${build.ifBlank { "неизвестна" }}")
+                    append(if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\n"))
+                }
             }.getOrElse { error -> "ошибка проверки: ${error.javaClass.simpleName}" }
             runOnUiThread { onResult(result) }
         }.start()
