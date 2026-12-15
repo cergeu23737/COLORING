@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 process.waitFor()
-                if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\\n")
+                if (matches.isEmpty()) "подходящие службы не найдены" else matches.joinToString("\n")
             }.getOrElse { error -> "ошибка проверки: ${error.javaClass.simpleName}" }
             runOnUiThread { onResult(result) }
         }.start()
