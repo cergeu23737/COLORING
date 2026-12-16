@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { runRingCommand(0xFFFF0000, "отправляю команду красного цвета…") },
+                                onClick = { runRingCommand(0xFFFF0000.toInt(), "отправляю команду красного цвета…") },
                                 enabled = shizukuGranted
                             ) { Text("тест: красный") }
                             Button(
