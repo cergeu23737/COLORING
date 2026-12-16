@@ -138,8 +138,9 @@ class AdaptiveCaptureService : Service() {
         reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
-        projection?.stop()
+        val oldProjection = projection
         projection = null
+        oldProjection?.stop()
         worker?.quitSafely()
         worker = null
         handler = null
