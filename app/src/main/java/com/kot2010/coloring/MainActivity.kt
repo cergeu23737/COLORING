@@ -110,6 +110,17 @@ class MainActivity : ComponentActivity() {
                         Button(onClick = { runHardwareDiagnostic() }, enabled = shizukuGranted) {
                             Text("найти контроллер кольца")
                         }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { runRingCommand(0xFFFF0000, "отправляю команду красного цвета…") },
+                                enabled = shizukuGranted
+                            ) { Text("тест: красный") }
+                            Button(
+                                onClick = { runRingCommand(0x00000000, "отправляю команду выключения…") },
+                                enabled = shizukuGranted
+                            ) { Text("выключить") }
+                        }
                         Text(diagnosticText, style = MaterialTheme.typography.bodySmall)
                         Text(hardwareStatus, style = MaterialTheme.typography.bodySmall)
                         Button(
@@ -163,19 +174,34 @@ class MainActivity : ComponentActivity() {
 
                         Spacer(modifier = Modifier.size(2.dp))
                         Text(
-                            "режимы и палитра пока являются настройками интерфейса; " +
-                                "запись в контроллер кольца не включена до проверки API.",
+                            "тестовая команда Xiaomi Binder добавлена; её фактическое действие " +
+                                "нужно подтвердить на Redmi 17.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Adaptive, Always On и управление цветом будут активированы после " +
-                                "определения настоящего API Redmi 17. Сейчас приложение только читает диагностику.",
+                            "Always On и Adaptive пока не включены: сначала проверяем совместимость " +
+                                "команды кольца с этой прошивкой.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
             }
         }
+    }
+
+    private fun runRingCommand(color: Int, progress: String) {
+        hardwareStatus = progress
+        Thread {
+            val result = runCatching {
+                MiuiLightsClient.setCameraRing(color)
+                if (color == 0) "команда выключения принята службой"
+                else "команда красного цвета принята службой"
+            }.fold(
+                onSuccess = { it },
+                onFailure = { "ошибка управления: ${it.javaClass.simpleName}: ${it.message}" }
+            )
+            runOnUiThread { hardwareStatus = result }
+        }.start()
     }
 
     private fun copyDiagnosticText() {
