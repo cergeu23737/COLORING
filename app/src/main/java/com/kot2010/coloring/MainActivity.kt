@@ -211,12 +211,12 @@ class MainActivity : ComponentActivity() {
             val binderInfo = runCatching {
                 val binder = SystemServiceHelper.getSystemService("miui.lights.ILightsManager")
                 if (binder == null) {
-                    "MIUI_BINDER\\nservice binder: null"
+                    "MIUI_BINDER\nservice binder: null"
                 } else {
-                    "MIUI_BINDER\\nalive: ${binder.isBinderAlive}\\ndescriptor: ${binder.interfaceDescriptor}"
+                    "MIUI_BINDER\nalive: ${binder.isBinderAlive}\ndescriptor: ${binder.interfaceDescriptor}"
                 }
-            }.getOrElse { "MIUI_BINDER\\ninspection error: ${it.javaClass.simpleName}: ${it.message}" }
-            runOnUiThread { diagnosticText = (result + "\\n\\n" + binderInfo).take(12000) }
+            }.getOrElse { "MIUI_BINDER\ninspection error: ${it.javaClass.simpleName}: ${it.message}" }
+            runOnUiThread { diagnosticText = (result + "\n\n" + binderInfo).take(12000) }
         }.start()
     }
 
