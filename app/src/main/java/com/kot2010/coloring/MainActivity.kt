@@ -213,7 +213,8 @@ class MainActivity : ComponentActivity() {
                 if (binder == null) {
                     "MIUI_BINDER\nservice binder: null"
                 } else {
-                    "MIUI_BINDER\nalive: ${binder.isBinderAlive}\ndescriptor: ${binder.interfaceDescriptor}"
+                    val descriptor = binder.interfaceDescriptor ?: "descriptor unavailable"
+                    BinderIntrospector.inspect(binder, descriptor)
                 }
             }.getOrElse { "MIUI_BINDER\ninspection error: ${it.javaClass.simpleName}: ${it.message}" }
             runOnUiThread { diagnosticText = (result + "\n\n" + binderInfo).take(12000) }
