@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
 
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var shizukuReady by mutableStateOf(false)
     private var shizukuGranted by mutableStateOf(false)
     private var diagnosticText by mutableStateOf("нажми «найти контроллер кольца»")
+    private var hardwareStatus by mutableStateOf("управление кольцом ещё не проверено на этой прошивке")
 
     private val permissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
                             Text("найти контроллер кольца")
                         }
                         Text(diagnosticText, style = MaterialTheme.typography.bodySmall)
+                        Text(hardwareStatus, style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = { copyDiagnosticText() },
                             enabled = diagnosticText != "нажми «найти контроллер кольца»" &&
@@ -148,6 +151,12 @@ class MainActivity : ComponentActivity() {
                                     ColorSwatch(color, selectedColor == color) { selectedColor = color }
                                 }
                             }
+                            Button(
+                                onClick = { applySelectedColor(selectedColor.toArgb()) },
+                                enabled = shizukuGranted && selectedMode != "Adaptive"
+                            ) {
+                                Text("применить цвет к кольцу")
+                            }
                             Text(
                                 if (selectedMode == "Adaptive")
                                     "Adaptive: чтение цвета экрана ещё не подключено."
@@ -159,19 +168,28 @@ class MainActivity : ComponentActivity() {
 
                         Spacer(modifier = Modifier.size(2.dp))
                         Text(
-                            "важно: это пока интерфейс-прототип. Shizuku подключается, " +
-                                "но управление RGB-кольцом ещё не реализовано.",
+                            "управление использует экспериментальный Xiaomi Binder API. " +
+                                "совместимость команды с этой прошивкой ещё проверяется.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "режимы и цвета пока не меняют подсветку. Никаких фоновых циклов " +
-                                "или постоянной нагрузки на процессор нет.",
+                            "кнопка применяет выбранный цвет один раз. Adaptive и автоматическое " +
+                                "выключение пока не подключены; фоновых циклов нет.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
             }
         }
+    }
+
+    private fun applySelectedColor(argb: Int) {
+        hardwareStatus = "отправляю команду подсветке…"
+        Thread {
+            val result = runCatching { LightsBinder.setCameraRingColor(argb) }
+                .fold(onSuccess = { it }, onFailure = { "ошибка управления: " + it.javaClass.simpleName + ": " + it.message })
+            runOnUiThread { hardwareStatus = result }
+        }.start()
     }
 
     private fun copyDiagnosticText() {
