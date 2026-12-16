@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 method.isAccessible = true
                 val process = method.invoke(
                     null,
-                    arrayOf("sh", "-c", "echo DEVICE; getprop ro.product.device; getprop ro.build.version.incremental; echo LIGHT_SERVICES; service list | grep -Ei 'light|led|lamp|rgb|backlight'; echo GLOBAL_KEYS; settings list global | grep -Ei 'light|led|lamp|rgb|backlight'; echo SYSTEM_KEYS; settings list system | grep -Ei 'light|led|lamp|rgb|backlight'"),
+                    arrayOf("sh", "-c", "echo DEVICE; getprop ro.product.device; getprop ro.build.version.incremental; getprop ro.build.version.sdk; echo LIGHT_SERVICES; service list | grep -Ei 'light|led|lamp|rgb|backlight'; echo SERVICE_CHECK; service check miui.lights.ILightsManager; service check android.hardware.lights.ILightsManager; echo DUMPSYS_LIGHTS; dumpsys miui.lights.ILightsManager 2>&1 | head -c 12000; echo; echo DUMPSYS_ANDROID_LIGHTS; dumpsys lights 2>&1 | head -c 8000; echo; echo LIGHT_SETTINGS; settings list global | grep -Ei 'light|led|lamp|rgb|backlight'; settings list system | grep -Ei 'light|led|lamp|rgb|backlight'; echo LIGHT_PROPS; getprop | grep -Ei 'light|led|lamp|rgb|backlight'"),
                     null,
                     null
                 ) as Process
@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
                     "совпадений не найдено; exit=${process.exitValue()}"
                 }
             }.getOrElse { "ошибка диагностики: ${it.javaClass.simpleName}: ${it.message}" }
-            runOnUiThread { diagnosticText = result.take(5000) }
+            runOnUiThread { diagnosticText = result.take(12000) }
         }.start()
     }
 
