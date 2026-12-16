@@ -22,7 +22,7 @@ object BinderIntrospector {
                 .getOrElse { "error: ${it.javaClass.simpleName}" })
             .append('\n')
 
-        val loaders = listOfNotNull(
+        val loaders: List<ClassLoader?> = listOf(
             Thread.currentThread().contextClassLoader,
             BinderIntrospector::class.java.classLoader,
             ClassLoader.getSystemClassLoader(),
