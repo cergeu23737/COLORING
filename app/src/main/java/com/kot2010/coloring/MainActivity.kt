@@ -1,6 +1,10 @@
 package com.kot2010.coloring
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -104,6 +108,13 @@ class MainActivity : ComponentActivity() {
                             Text("найти контроллер кольца")
                         }
                         Text(diagnosticText, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = { copyDiagnosticText() },
+                            enabled = diagnosticText != "нажми «найти контроллер кольца»" &&
+                                diagnosticText != "читаю службы и параметры подсветки…"
+                        ) {
+                            Text("копировать результат")
+                        }
 
                         Text("режим", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,6 +172,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun copyDiagnosticText() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("COLORING diagnostic", diagnosticText))
+        Toast.makeText(this, "результат скопирован", Toast.LENGTH_SHORT).show()
     }
 
     private fun runHardwareDiagnostic() {
