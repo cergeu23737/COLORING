@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
+import rikka.shizuku.SystemServiceHelper
 
 class MainActivity : ComponentActivity() {
     private var shizukuReady by mutableStateOf(false)
@@ -151,12 +152,6 @@ class MainActivity : ComponentActivity() {
                                     ColorSwatch(color, selectedColor == color) { selectedColor = color }
                                 }
                             }
-                            Button(
-                                onClick = { applySelectedColor(selectedColor.toArgb()) },
-                                enabled = shizukuGranted && selectedMode != "Adaptive"
-                            ) {
-                                Text("применить цвет к кольцу")
-                            }
                             Text(
                                 if (selectedMode == "Adaptive")
                                     "Adaptive: чтение цвета экрана ещё не подключено."
@@ -168,28 +163,19 @@ class MainActivity : ComponentActivity() {
 
                         Spacer(modifier = Modifier.size(2.dp))
                         Text(
-                            "управление использует экспериментальный Xiaomi Binder API. " +
-                                "совместимость команды с этой прошивкой ещё проверяется.",
+                            "режимы и палитра пока являются настройками интерфейса; " +
+                                "запись в контроллер кольца не включена до проверки API.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "кнопка применяет выбранный цвет один раз. Adaptive и автоматическое " +
-                                "выключение пока не подключены; фоновых циклов нет.",
+                            "Adaptive, Always On и управление цветом будут активированы после " +
+                                "определения настоящего API Redmi 17. Сейчас приложение только читает диагностику.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
             }
         }
-    }
-
-    private fun applySelectedColor(argb: Int) {
-        hardwareStatus = "отправляю команду подсветке…"
-        Thread {
-            val result = runCatching { LightsBinder.setCameraRingColor(argb) }
-                .fold(onSuccess = { it }, onFailure = { "ошибка управления: " + it.javaClass.simpleName + ": " + it.message })
-            runOnUiThread { hardwareStatus = result }
-        }.start()
     }
 
     private fun copyDiagnosticText() {
@@ -222,7 +208,15 @@ class MainActivity : ComponentActivity() {
                     "совпадений не найдено; exit=${process.exitValue()}"
                 }
             }.getOrElse { "ошибка диагностики: ${it.javaClass.simpleName}: ${it.message}" }
-            runOnUiThread { diagnosticText = result.take(12000) }
+            val binderInfo = runCatching {
+                val binder = SystemServiceHelper.getSystemService("miui.lights.ILightsManager")
+                if (binder == null) {
+                    "MIUI_BINDER\\nservice binder: null"
+                } else {
+                    "MIUI_BINDER\\nalive: ${binder.isBinderAlive}\\ndescriptor: ${binder.interfaceDescriptor}"
+                }
+            }.getOrElse { "MIUI_BINDER\\ninspection error: ${it.javaClass.simpleName}: ${it.message}" }
+            runOnUiThread { diagnosticText = (result + "\\n\\n" + binderInfo).take(12000) }
         }.start()
     }
 
